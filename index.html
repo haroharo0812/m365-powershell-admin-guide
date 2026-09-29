@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M365 Copilot / Power Platform 管理業務 PowerShellスクリプト学習ガイド</title>
+<style>
+:root{
+  --bg:#f7f8fa; --card:#ffffff; --ink:#1f2933; --sub:#52606d;
+  --accent:#0b5cab; --accent2:#0e7c61; --warn:#b45309; --danger:#b91c1c;
+  --code-bg:#1e2430; --code-ink:#e6edf3; --line:#d9e2ec;
+  --chip:#e3f2fd; --chip-ink:#0b5cab;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Yu Gothic UI","Meiryo",sans-serif;background:var(--bg);color:var(--ink);line-height:1.75}
+header{background:linear-gradient(135deg,#0b5cab,#0e7c61);color:#fff;padding:36px 24px}
+header h1{margin:0 0 8px;font-size:1.5rem}
+header p{margin:4px 0;opacity:.92;font-size:.92rem}
+.container{max-width:1080px;margin:0 auto;padding:24px}
+nav.toc{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 22px;margin-bottom:28px}
+nav.toc h2{margin:0 0 10px;font-size:1.05rem;color:var(--accent)}
+nav.toc ol{margin:0;padding-left:1.4em}
+nav.toc a{color:var(--accent);text-decoration:none}
+nav.toc a:hover{text-decoration:underline}
+section.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 26px;margin-bottom:26px}
+h2.sec{font-size:1.2rem;border-left:5px solid var(--accent);padding-left:10px;margin-top:0}
+h3{font-size:1.02rem;color:var(--accent2);margin:22px 0 8px}
+pre{background:var(--code-bg);color:var(--code-ink);padding:16px;border-radius:8px;overflow-x:auto;font-size:.85rem;line-height:1.6}
+code{font-family:Consolas,"Cascadia Code",monospace}
+p code, li code, td code{background:#eef2f7;color:#243b53;padding:1px 5px;border-radius:4px;font-size:.87em}
+table{border-collapse:collapse;width:100%;margin:12px 0;font-size:.88rem}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:#eef4fb}
+.chip{display:inline-block;background:var(--chip);color:var(--chip-ink);border-radius:12px;padding:1px 10px;font-size:.78rem;margin-right:6px}
+.note{background:#fff8e6;border-left:4px solid var(--warn);padding:10px 14px;border-radius:0 6px 6px 0;margin:12px 0;font-size:.9rem}
+.danger{background:#fdecec;border-left:4px solid var(--danger);padding:10px 14px;border-radius:0 6px 6px 0;margin:12px 0;font-size:.9rem}
+.gram{background:#eef7f3;border:1px solid #cde9dd;border-radius:8px;padding:12px 16px;margin:10px 0 20px;font-size:.9rem}
+.gram b{color:var(--accent2)}
+footer{text-align:center;color:var(--sub);font-size:.8rem;padding:24px}
+a.ext{color:var(--accent)}
+</style>
+</head>
+<body>
+<header>
+  <h1>M365 Copilot / Power Platform 管理業務<br>PowerShellスクリプト学習ガイド</h1>
+  <p>管理業務を想定したスクリプト例12本＋文法解説（学習用・想定シナリオ）</p>
+  <p>作成日: 2026-08-23 ／ 対象: PowerShell 7 推奨（一部モジュールはWindows PowerShell 5.1でも動作）</p>
+</header>
+<div class="container">
+
+<nav class="toc">
+<h2>目次</h2>
+<ol>
+  <li><a href="#ch0">はじめに（前提・モジュール・注意事項）</a></li>
+  <li><a href="#ex1">例1: Copilotライセンス割当状況の一覧出力（Microsoft Graph）</a></li>
+  <li><a href="#ex2">例2: Copilotライセンスの一括割当（CSV駆動）</a></li>
+  <li><a href="#ex3">例3: Copilot利用状況レポートの取得とCSV保存</a></li>
+  <li><a href="#ex4">例4: 未利用Copilotライセンス保持者の抽出（回収候補リスト）</a></li>
+  <li><a href="#ex5">例5: Power Platform環境の棚卸し一覧</a></li>
+  <li><a href="#ex6">例6: DLPポリシーの一覧とコネクタ分類のエクスポート</a></li>
+  <li><a href="#ex7">例7: Default環境のアプリ・フロー棚卸し（所有者付き）</a></li>
+  <li><a href="#ex8">例8: 所有者が退職済みのフロー検出（孤立リソース対応）</a></li>
+  <li><a href="#ex9">例9: Copilot Studioエージェントの棚卸し</a></li>
+  <li><a href="#ex10">例10: 監査ログからCopilot操作イベントを検索（Purview）</a></li>
+  <li><a href="#ex11">例11: セキュリティグループのメンバー同期（段階展開用）</a></li>
+  <li><a href="#ex12">例12: 定例レポートの自動化（関数化・エラー処理・通知の総合例）</a></li>
+  <li><a href="#gram">文法総まとめ（本ガイドで使った構文の逆引き）</a></li>
+  <li><a href="#note">未確認事項・注意点</a></li>
+</ol>
+</nav>
+
+<!-- ============================================================ -->
+<section class="card" id="ch0">
+<h2 class="sec">0. はじめに（前提・モジュール・注意事項）</h2>
+<p>本ガイドは<strong>学習用の想定スクリプト集</strong>です。テナントID・グループID等はすべてダミー値です。実行前に必ず検証環境で動作確認してください。取得系（Get系）から練習を始め、変更系（Set/Add/Remove系）は<code>-WhatIf</code>が使えるものは付けて試すのが安全です。</p>
+
+<h3>使用する主なモジュールとインストール</h3>
+<pre><code># すべて現在ユーザーのみに導入（管理者権限不要の -Scope CurrentUser）
+Install-Module Microsoft.Graph -Scope CurrentUser                     # Microsoft Graph（ユーザー/ライセンス/レポート/グループ）
+Install-Module Microsoft.PowerApps.Administration.PowerShell -Scope CurrentUser  # Power Platform管理（環境/DLP/アプリ/フロー）
+Install-Module ExchangeOnlineManagement -Scope CurrentUser            # Search-UnifiedAuditLog（監査ログ）
+</code></pre>
+
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>Install-Module</code> — PowerShellギャラリーからモジュールを導入するコマンドレット。PowerShellの命令は原則<b>「動詞-名詞」形式</b>（Verb-Noun）で統一されています（Get-／Set-／New-／Remove-…）。</li>
+<li><code>-Scope CurrentUser</code> — <b>名前付きパラメータ</b>。「-パラメータ名 値」の形で渡します。</li>
+<li><code>#</code> 以降は行コメント。複数行コメントは <code>&lt;# ... #&gt;</code>。</li>
+</ul>
+</div>
+
+<div class="note"><strong>Power Platform管理モジュールについて:</strong> 従来の <code>Microsoft.PowerApps.Administration.PowerShell</code> は、後継の <code>Microsoft.PowerApps.PowerShell</code>／PAC CLIへの移行が案内されている時期があります。本ガイドは学習目的のため広く使われてきた従来モジュールの構文で記載しています。最新の推奨は公式Learnでの確認が必要です（未確認事項参照）。</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex1">
+<h2 class="sec">例1: Copilotライセンス割当状況の一覧出力</h2>
+<p><span class="chip">Graph</span><span class="chip">取得系（安全）</span>「M365 Copilotのライセンスが誰に割当済みか」をCSVに出す、管理業務の最初の一歩です。</p>
+<pre><code># 接続（必要な権限スコープを明示して同意する）
+Connect-MgGraph -Scopes "User.Read.All","Organization.Read.All"
+
+# Copilot（Microsoft 365 Copilot）のSKUを特定する
+# SkuPartNumber はテナントで実際の値を確認すること（例: "Microsoft_365_Copilot"）
+$copilotSku = Get-MgSubscribedSku |
+    Where-Object { $_.SkuPartNumber -like "*Copilot*" }
+
+if (-not $copilotSku) {
+    Write-Warning "Copilot SKUが見つかりません。SkuPartNumberを確認してください。"
+    return
+}
+
+Write-Host ("SKU: {0} / 購入数: {1} / 消費数: {2}" -f `
+    $copilotSku.SkuPartNumber,
+    $copilotSku.PrepaidUnits.Enabled,
+    $copilotSku.ConsumedUnits)
+
+# 割当済みユーザーを抽出
+$users = Get-MgUser -All -Property Id,DisplayName,UserPrincipalName,Department,AssignedLicenses
+
+$assigned = foreach ($u in $users) {
+    if ($u.AssignedLicenses.SkuId -contains $copilotSku.SkuId) {
+        [PSCustomObject]@{
+            表示名     = $u.DisplayName
+            UPN        = $u.UserPrincipalName
+            部署       = $u.Department
+        }
+    }
+}
+
+$assigned | Export-Csv -Path ".\Copilotライセンス割当一覧.csv" -NoTypeInformation -Encoding UTF8BOM
+Write-Host ("割当済み {0} 名を出力しました。" -f $assigned.Count)
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>$copilotSku</code> — <b>変数</b>はすべて<code>$</code>で始まります。型宣言は不要（動的型付け）。</li>
+<li><code>|</code>（パイプライン）— 左のコマンドの出力<b>オブジェクト</b>を右へ流します。テキストでなくオブジェクトが流れるのがPowerShell最大の特徴です。</li>
+<li><code>Where-Object { $_.SkuPartNumber -like "*Copilot*" }</code> — フィルタ処理。<code>$_</code>は「パイプラインを流れてきた現在のオブジェクト」。<code>-like</code>はワイルドカード比較演算子（<code>*</code>=任意文字列）。</li>
+<li><code>-not</code> / <code>if (-not $copilotSku)</code> — 論理否定。変数が<code>$null</code>や空なら偽と評価される仕組みを利用した「存在チェック」の定石。</li>
+<li><code>"{0} / {1}" -f 値1, 値2</code> — <b>フォーマット演算子</b>。文字列内の<code>{0}</code>に順に値を埋め込みます。</li>
+<li>行末の<code>`</code>（バッククォート）— 行継続文字。ただし読みにくいためパイプ直後や括弧内での自然な改行が推奨されます。</li>
+<li><code>foreach ($u in $users) { }</code> — ループ構文。<code>ForEach-Object</code>（パイプ版）との違い: 構文版の方が高速で、<code>break</code>/<code>continue</code>が素直に使えます。</li>
+<li><code>-contains</code> — コレクションに値が含まれるか判定する演算子（左辺が配列）。逆向きは<code>-in</code>（左辺が値）。</li>
+<li><code>[PSCustomObject]@{ キー = 値 }</code> — <b>カスタムオブジェクトの生成</b>。ハッシュテーブル<code>@{}</code>に型アクセラレータ<code>[PSCustomObject]</code>を付ける定石。CSV出力の列がこのキー順になります。</li>
+<li><code>foreach</code>文の結果を直接<code>$assigned =</code>に代入 — PowerShellではループ内で出力された（returnしていない）オブジェクトが自動的に集まって配列になります。<code>+=</code>で配列に追記するより高速でイディオム的です。</li>
+<li><code>Export-Csv -NoTypeInformation -Encoding UTF8BOM</code> — 日本語をExcelで開くならBOM付きUTF-8が安全（PowerShell 5.1では<code>UTF8BOM</code>指定不可のため<code>-Encoding UTF8</code>+別対応が必要）。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex2">
+<h2 class="sec">例2: Copilotライセンスの一括割当（CSV駆動）</h2>
+<p><span class="chip">Graph</span><span class="chip">変更系（要注意）</span>展開第2波の対象者リスト（CSV）を読み込み、ライセンスを一括割当する想定です。</p>
+<pre><code># users.csv の想定形式:
+# UPN
+# tanaka@contoso.com
+# suzuki@contoso.com
+
+Connect-MgGraph -Scopes "User.ReadWrite.All","Organization.Read.All"
+
+$skuId = (Get-MgSubscribedSku | Where-Object SkuPartNumber -like "*Copilot*").SkuId
+
+$targets = Import-Csv -Path ".\users.csv" -Encoding UTF8
+$ok = 0; $ng = @()
+
+foreach ($row in $targets) {
+    try {
+        Set-MgUserLicense -UserId $row.UPN `
+            -AddLicenses @(@{ SkuId = $skuId }) `
+            -RemoveLicenses @() `
+            -ErrorAction Stop
+        $ok++
+        Write-Host "[OK] $($row.UPN)"
+    }
+    catch {
+        $ng += [PSCustomObject]@{ UPN = $row.UPN; エラー = $_.Exception.Message }
+        Write-Warning "[NG] $($row.UPN): $($_.Exception.Message)"
+    }
+}
+
+Write-Host "成功: $ok 件 / 失敗: $($ng.Count) 件"
+if ($ng.Count -gt 0) {
+    $ng | Export-Csv ".\割当失敗一覧.csv" -NoTypeInformation -Encoding UTF8BOM
+}
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>Where-Object SkuPartNumber -like "*Copilot*"</code> — スクリプトブロック<code>{}</code>を省いた<b>簡易構文</b>。条件が1つのときだけ使えます。</li>
+<li><code>Import-Csv</code> — CSVの各行が「列名=プロパティ」のオブジェクトになります。<code>$row.UPN</code>のように列名でアクセス。</li>
+<li><code>@()</code> — <b>空の配列リテラル</b>。<code>-RemoveLicenses @()</code>は「削除なし」を明示（このパラメータは省略不可のための定石）。</li>
+<li><code>@{ SkuId = $skuId }</code> — <b>ハッシュテーブル</b>（キーと値の辞書）。Graph系コマンドはAPIのJSONボディに相当する部分をハッシュテーブルで渡すことが多いです。</li>
+<li><code>try { } catch { }</code> — 例外処理。<b>重要:</b> PowerShellのエラーには「終了エラー」と「非終了エラー」があり、catchできるのは終了エラーのみ。<code>-ErrorAction Stop</code>で非終了エラーを終了エラーに昇格させるのが定石です。</li>
+<li><code>$_.Exception.Message</code> — catchブロック内の<code>$_</code>（または<code>$Error[0]</code>）は直近のエラーレコード。<code>.Exception.Message</code>で人間向けメッセージを取得。</li>
+<li><code>"$($row.UPN)"</code> — <b>サブ式展開</b>。文字列内で<code>$row.UPN</code>のような「プロパティ参照」を展開するには<code>$( )</code>で包む必要があります（<code>"$row.UPN"</code>だと<code>$row</code>だけ展開され「.UPN」が文字として残る、初心者最頻出のミス）。</li>
+<li><code>$ok++</code> — インクリメント。<code>$ng += オブジェクト</code>は配列への追記（少件数なら十分。大量ループでは例1の「foreach結果を直接代入」が推奨）。</li>
+<li><code>-gt</code> — 比較演算子。PowerShellは<code>&gt;</code>がリダイレクト記号のため、比較は<code>-eq -ne -gt -ge -lt -le</code>を使います。</li>
+</ul>
+</div>
+<div class="danger"><strong>注意:</strong> 変更系の本番実行前は、対象CSVの内容確認と少人数での試行を必ず挟んでください。<code>Set-MgUserLicense</code>は<code>-WhatIf</code>非対応のため、ドライラン用に「Write-Hostだけして実行しないスイッチ」を自作する方法を例12で紹介します。</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex3">
+<h2 class="sec">例3: Copilot利用状況レポートの取得とCSV保存</h2>
+<p><span class="chip">Graph API</span><span class="chip">取得系</span>Graph の使用状況レポートAPI（getMicrosoft365CopilotUsageUserDetail）を直接呼ぶ想定例です。</p>
+<pre><code>Connect-MgGraph -Scopes "Reports.Read.All"
+
+# 期間は D7 / D30 / D90 / D180 が指定可能（想定）
+$period = "D30"
+$uri = "https://graph.microsoft.com/v1.0/reports/getMicrosoft365CopilotUsageUserDetail(period='$period')"
+
+# Invoke-MgGraphRequest はモジュール専用コマンドレットが無いAPIを直接呼べる
+$response = Invoke-MgGraphRequest -Method GET -Uri $uri -OutputType Json
+$data = ($response | ConvertFrom-Json).value
+
+# 最終利用日ごとの人数を集計してみる
+$data |
+    Group-Object lastActivityDate |
+    Sort-Object Name -Descending |
+    Select-Object @{n="最終利用日"; e={$_.Name}}, @{n="人数"; e={$_.Count}} |
+    Format-Table -AutoSize
+
+# 明細をCSVへ
+$data |
+    Select-Object userPrincipalName, displayName, lastActivityDate,
+        copilotChatLastActivityDate, teamsCopilotLastActivityDate,
+        wordCopilotLastActivityDate, excelCopilotLastActivityDate |
+    Export-Csv ".\Copilot利用状況_$(Get-Date -Format 'yyyyMMdd').csv" -NoTypeInformation -Encoding UTF8BOM
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>"...(period='$period')"</code> — <b>ダブルクォート内は変数展開される</b>／シングルクォート内は展開されない、が基本ルール。URL内に変数を埋めるときはダブルクォートを使います。</li>
+<li><code>Invoke-MgGraphRequest</code> — 任意のGraph APIエンドポイントを呼ぶ汎用コマンド。専用コマンドレットが未提供の新しいAPIで重宝します。</li>
+<li><code>ConvertFrom-Json</code> — JSON文字列→オブジェクト変換。逆は<code>ConvertTo-Json</code>（深い階層は<code>-Depth 10</code>指定を忘れずに。既定深度が浅く切り捨てられる有名な落とし穴）。</li>
+<li><code>Group-Object プロパティ名</code> — SQLのGROUP BYに相当。結果は<code>Name</code>（グループキー）と<code>Count</code>と<code>Group</code>（中身）を持ちます。</li>
+<li><code>@{n="最終利用日"; e={$_.Name}}</code> — <b>計算プロパティ</b>。<code>Select-Object</code>で列名変更や計算列を作る定石。<code>n</code>=name（列名）、<code>e</code>=expression（値を作る式）。</li>
+<li><code>Format-Table -AutoSize</code> — 画面表示用の整形。<b>Format系の出力は後続処理に渡せない</b>（表示専用オブジェクトになる）ため、必ずパイプラインの最後に置きます。</li>
+<li><code>$(Get-Date -Format 'yyyyMMdd')</code> — ファイル名への日付埋め込み。サブ式展開はコマンド実行結果も埋め込めます。</li>
+</ul>
+</div>
+<div class="note">レポートAPIは既定でユーザー名が匿名化される設定の場合があります（M365管理センターのレポート設定に依存）。また利用可能なperiod値・列名は実環境での確認が必要です。</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex4">
+<h2 class="sec">例4: 未利用Copilotライセンス保持者の抽出（回収候補リスト）</h2>
+<p><span class="chip">組み合わせ</span>例1（割当者）と例3（利用状況）を突合し、「ライセンスはあるが30日以上未利用」の人を出します。利用率2割の底上げ施策で最初に欲しいリストです。</p>
+<pre><code># 前提: $assigned（例1のUPN一覧）と $data（例3の利用明細）が取得済み
+
+$threshold = (Get-Date).AddDays(-30)
+
+# 突合を速くするため、利用明細をハッシュテーブル化（UPN → 最終利用日）
+$lastUse = @{}
+foreach ($d in $data) {
+    $lastUse[$d.userPrincipalName] = $d.lastActivityDate
+}
+
+$idle = foreach ($a in $assigned) {
+    $last = $lastUse[$a.UPN]
+    $lastDate = if ([string]::IsNullOrEmpty($last)) { $null } else { [datetime]$last }
+
+    if ($null -eq $lastDate -or $lastDate -lt $threshold) {
+        [PSCustomObject]@{
+            UPN      = $a.UPN
+            部署     = $a.部署
+            最終利用 = if ($lastDate) { $lastDate.ToString("yyyy-MM-dd") } else { "利用記録なし" }
+        }
+    }
+}
+
+$idle | Sort-Object 部署, UPN |
+    Export-Csv ".\未利用者リスト.csv" -NoTypeInformation -Encoding UTF8BOM
+
+# 部署別の未利用率サマリも出す
+$idle | Group-Object 部署 |
+    Select-Object @{n="部署";e={$_.Name}}, @{n="未利用者数";e={$_.Count}} |
+    Sort-Object 未利用者数 -Descending
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>(Get-Date).AddDays(-30)</code> — コマンドの結果（DateTimeオブジェクト）の<b>メソッド</b>を直接呼べます。丸括弧で先に評価させるのがポイント。</li>
+<li><code>$lastUse[$d.userPrincipalName] = 値</code> — ハッシュテーブルへのキーアクセス。<b>大量データの突合はWhere-Objectの二重ループ（O(n²)）でなくハッシュ（O(n)）で</b>、が実務の鉄則です。</li>
+<li><code>[string]::IsNullOrEmpty($last)</code> — .NETの<b>静的メソッド呼び出し</b>。<code>[クラス名]::メソッド()</code>の形。PowerShellは.NETをそのまま使えます。</li>
+<li><code>$x = if (条件) { A } else { B }</code> — <b>ifは値を返せる</b>（式として使える）。三項演算子的な書き方。PowerShell 7では<code>$last ? A : B</code>の三項演算子も使えます。</li>
+<li><code>[datetime]$last</code> — <b>キャスト</b>。文字列を日付型に変換。変換不能なら例外になるため、実務ではtry/catchや<code>[datetime]::TryParse</code>を併用します。</li>
+<li><code>$null -eq $lastDate</code> — null比較は<b>$nullを左辺に</b>書くのが公式推奨。右辺に書くと相手が配列のとき意図しない挙動になるためです。</li>
+<li>日本語プロパティ名（<code>$a.部署</code>）— 変数名・プロパティ名に日本語も使えます。CSVの列名を日本語にしたいときに便利ですが、共有スクリプトでは英語が無難です。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex5">
+<h2 class="sec">例5: Power Platform環境の棚卸し一覧</h2>
+<p><span class="chip">Power Platform</span><span class="chip">取得系</span>全環境の種類・リージョン・作成者を一覧化します。ガバナンス調査の起点です。</p>
+<pre><code># Power Platform管理コネクタへ接続（対話サインイン）
+Add-PowerAppsAccount
+
+$envs = Get-AdminPowerAppEnvironment
+
+$report = $envs | ForEach-Object {
+    [PSCustomObject]@{
+        環境名       = $_.DisplayName
+        環境ID       = $_.EnvironmentName
+        種類         = $_.EnvironmentType          # Production / Sandbox / Default 等
+        既定環境か   = $_.IsDefault
+        リージョン   = $_.Location
+        作成者       = $_.CreatedBy.displayName
+        作成日       = $_.CreatedTime
+        Dataverse有  = [bool]$_.CommonDataServiceDatabaseType
+    }
+}
+
+$report | Format-Table -AutoSize
+$report | Export-Csv ".\PP環境一覧_$(Get-Date -Format 'yyyyMMdd').csv" -NoTypeInformation -Encoding UTF8BOM
+
+# 既定環境だけ取り出す（後続の例7で使用）
+$defaultEnv = $envs | Where-Object IsDefault
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>ForEach-Object { }</code> — パイプライン版のループ。1件ずつ流れてくるためメモリ効率が良い。エイリアスは<code>%</code>（<code>$envs | % { }</code>）ですが、スクリプトではフルネーム推奨。</li>
+<li><code>$_.CreatedBy.displayName</code> — <b>ネストしたプロパティ</b>を「.」で辿れます。APIの応答は入れ子オブジェクトが多いので頻出。</li>
+<li><code>[bool]$_.CommonDataServiceDatabaseType</code> — boolキャストで「値があればTrue／null・空ならFalse」に変換する小技。</li>
+<li><code>Where-Object IsDefault</code> — プロパティ名だけの簡易構文は「そのプロパティが真であるもの」を選ぶ意味になります。</li>
+<li>プロパティ名の確認方法 — 未知のオブジェクトは<code>$envs[0] | Get-Member</code>で全プロパティ・メソッドを、<code>$envs[0] | Format-List *</code>で全値を確認できます。<b>学習で最も重要な2コマンド</b>です。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex6">
+<h2 class="sec">例6: DLPポリシーの一覧とコネクタ分類のエクスポート</h2>
+<p><span class="chip">Power Platform</span><span class="chip">取得系</span>各DLPポリシーで、どのコネクタがビジネス／非ビジネス／ブロックに分類されているかを1枚のCSVにします。</p>
+<pre><code>Add-PowerAppsAccount
+
+$policies = Get-DlpPolicy
+
+$rows = foreach ($p in $policies.value) {
+    # 3グループを順に処理（グループ名 → 表示ラベルの対応表）
+    $groupLabels = @{
+        Confidential = "ビジネス"
+        General      = "非ビジネス"
+        Blocked      = "ブロック"
+    }
+    foreach ($groupName in $groupLabels.Keys) {
+        $group = $p.connectorGroups | Where-Object classification -eq $groupName
+        foreach ($c in $group.connectors) {
+            [PSCustomObject]@{
+                ポリシー名 = $p.displayName
+                分類       = $groupLabels[$groupName]
+                コネクタ名 = $c.name
+                コネクタID = $c.id
+            }
+        }
+    }
+}
+
+$rows | Export-Csv ".\DLPコネクタ分類一覧.csv" -NoTypeInformation -Encoding UTF8BOM
+Write-Host ("ポリシー {0} 件 / コネクタ分類 {1} 行を出力" -f $policies.value.Count, $rows.Count)
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><b>ネストしたforeach</b> — ポリシー→グループ→コネクタと3階層を素直に入れ子で回しています。全階層の出力が最外の<code>$rows =</code>に集まります。</li>
+<li><code>$groupLabels.Keys</code> — ハッシュテーブルのキー一覧。<b>対応表（マッピング）をハッシュテーブルで持つ</b>のは、if/elseの連鎖を消す定番テクニックです。</li>
+<li><code>Where-Object classification -eq $groupName</code> — 簡易構文＋変数比較。</li>
+<li><code>$policies.value</code> — APIの生応答をラップしたコマンドでは、実データが<code>.value</code>配下にあるパターンが多い（Graphと同じOData形式）。</li>
+</ul>
+</div>
+<div class="note">DLPポリシーの分類名（Confidential/General/Blocked）とレスポンス構造はモジュールのバージョンで異なる可能性があります。実行前に<code>$policies.value[0] | ConvertTo-Json -Depth 10</code>で実構造の確認を推奨します。</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex7">
+<h2 class="sec">例7: Default環境のアプリ・フロー棚卸し（所有者付き）</h2>
+<p><span class="chip">Power Platform</span><span class="chip">取得系</span>市民開発の実態把握。既定環境にあるアプリとフローを所有者付きで一覧化します。</p>
+<pre><code>Add-PowerAppsAccount
+$defaultEnv = Get-AdminPowerAppEnvironment | Where-Object IsDefault
+$envId = $defaultEnv.EnvironmentName
+
+# --- キャンバスアプリ ---
+$apps = Get-AdminPowerApp -EnvironmentName $envId
+$appReport = $apps | Select-Object `
+    @{n="種別";e={"アプリ"}},
+    @{n="名前";e={$_.DisplayName}},
+    @{n="所有者";e={$_.Owner.displayName}},
+    @{n="所有者UPN";e={$_.Owner.email}},
+    @{n="最終更新";e={$_.LastModifiedTime}}
+
+# --- クラウドフロー ---
+$flows = Get-AdminFlow -EnvironmentName $envId
+$flowReport = $flows | Select-Object `
+    @{n="種別";e={"フロー"}},
+    @{n="名前";e={$_.DisplayName}},
+    @{n="所有者";e={$_.CreatedBy.userId}},
+    @{n="所有者UPN";e={""}},   # フローはIDのみ返るため後段でGraph突合が必要
+    @{n="最終更新";e={$_.LastModifiedTime}}
+
+# 2つのレポートを結合して1本のCSVに
+$all = @($appReport) + @($flowReport)
+$all | Sort-Object 種別, 名前 |
+    Export-Csv ".\Default環境棚卸し.csv" -NoTypeInformation -Encoding UTF8BOM
+
+# 所有者別の件数サマリ
+$all | Group-Object 所有者 | Sort-Object Count -Descending |
+    Select-Object -First 10 @{n="所有者";e={$_.Name}}, Count
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>@{n="種別";e={"アプリ"}}</code> — 計算プロパティで<b>固定値の列</b>も作れます。複数ソースの結合前に「種別」列を足すのは実務頻出パターン。</li>
+<li><code>@($appReport) + @($flowReport)</code> — <b>配列の結合</b>。<code>@( )</code>は「必ず配列として扱う」演算子。結果が1件のときPowerShellは配列でなく単一オブジェクトを返すため、<code>.Count</code>や結合の前に<code>@()</code>で包むのが防御的な書き方です。</li>
+<li><code>Select-Object -First 10</code> — 上位N件。<code>-Last</code>／<code>-Skip</code>／<code>-Unique</code>も同系。</li>
+<li>フロー所有者がIDのみ — API仕様上の制約はコードで無理をせず、コメントで明示して後段処理（Graphで<code>Get-MgUser -UserId $id</code>突合）に委ねるのが保守しやすい書き方です。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex8">
+<h2 class="sec">例8: 所有者が退職済みのフロー検出（孤立リソース対応）</h2>
+<p><span class="chip">Power Platform × Graph</span><span class="chip">組み合わせ</span>フロー所有者のIDをGraphで照会し、無効化済み（退職済み）ユーザーのフローを洗い出します。</p>
+<pre><code>Connect-MgGraph -Scopes "User.Read.All"
+Add-PowerAppsAccount
+
+$envId = (Get-AdminPowerAppEnvironment | Where-Object IsDefault).EnvironmentName
+$flows = Get-AdminFlow -EnvironmentName $envId
+
+# 所有者IDの重複を除いて一度だけ照会（API呼び出し削減）
+$ownerIds = $flows.CreatedBy.userId | Sort-Object -Unique
+
+$ownerStatus = @{}
+foreach ($id in $ownerIds) {
+    try {
+        $u = Get-MgUser -UserId $id -Property AccountEnabled,UserPrincipalName -ErrorAction Stop
+        $ownerStatus[$id] = @{ Enabled = $u.AccountEnabled; UPN = $u.UserPrincipalName }
+    }
+    catch {
+        # ユーザーが削除済みの場合は404になる想定
+        $ownerStatus[$id] = @{ Enabled = $false; UPN = "(削除済みユーザー)" }
+    }
+}
+
+$orphaned = $flows | Where-Object {
+    -not $ownerStatus[$_.CreatedBy.userId].Enabled
+} | Select-Object `
+    @{n="フロー名";e={$_.DisplayName}},
+    @{n="状態";e={$_.Enabled}},
+    @{n="元所有者";e={$ownerStatus[$_.CreatedBy.userId].UPN}},
+    @{n="最終更新";e={$_.LastModifiedTime}}
+
+if ($orphaned) {
+    $orphaned | Export-Csv ".\孤立フロー一覧.csv" -NoTypeInformation -Encoding UTF8BOM
+    Write-Warning ("孤立フロー {0} 件を検出しました。" -f @($orphaned).Count)
+}
+else {
+    Write-Host "孤立フローはありませんでした。"
+}
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>$flows.CreatedBy.userId</code> — <b>メンバー列挙</b>。配列に対してプロパティを指定すると、全要素からそのプロパティを集めた配列が返ります（PowerShell 3.0以降の便利機能）。</li>
+<li><code>Sort-Object -Unique</code> — ソート＋重複除去。<b>外部APIをループで呼ぶ前に重複を消す</b>のは実行時間とスロットリング対策の基本。</li>
+<li>ハッシュテーブルの値にハッシュテーブル — <code>@{ Enabled = ...; UPN = ... }</code>を値にして2つの情報を紐付けています。簡易的なキャッシュ構造。</li>
+<li><code>Where-Object { 複数行の式 }</code> — 簡易構文で書けない複合条件はスクリプトブロック<code>{}</code>で。</li>
+<li><code>if ($orphaned)</code> — オブジェクトの<b>真偽値評価</b>: $null・空配列・0・空文字はFalse、それ以外はTrue。存在チェックの最短形。</li>
+<li><code>Write-Warning</code> — 警告ストリームへの出力。PowerShellは出力(1)/エラー(2)/警告(3)/詳細(4)/デバッグ(5)/情報(6)の<b>6ストリーム</b>を持ち、<code>3&gt;警告.txt</code>のように個別リダイレクトできます。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex9">
+<h2 class="sec">例9: Copilot Studioエージェントの棚卸し</h2>
+<p><span class="chip">Power Platform</span><span class="chip">取得系</span>各環境のCopilot Studioエージェント（ボット）を一覧化する想定です。従来モジュールではChatbot系コマンドが該当します。</p>
+<pre><code>Add-PowerAppsAccount
+$envs = Get-AdminPowerAppEnvironment
+
+$bots = foreach ($env in $envs) {
+    # 環境によってはボット取得がエラーになるため個別にtry
+    try {
+        $found = Get-AdminPowerVirtualAgentsBot -EnvironmentName $env.EnvironmentName -ErrorAction Stop
+        foreach ($b in $found) {
+            [PSCustomObject]@{
+                環境名       = $env.DisplayName
+                エージェント名 = $b.DisplayName
+                作成者       = $b.CreatedBy
+                作成日       = $b.CreatedTime
+            }
+        }
+    }
+    catch {
+        Write-Verbose "環境 $($env.DisplayName) はスキップ: $($_.Exception.Message)"
+    }
+}
+
+$bots | Format-Table -AutoSize
+$bots | Export-Csv ".\CopilotStudioエージェント一覧.csv" -NoTypeInformation -Encoding UTF8BOM
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><b>ループ内try/catch</b> — 「1件の失敗で全体を止めない」パターン。棚卸しスクリプトの基本形です。</li>
+<li><code>Write-Verbose</code> — 詳細ストリーム。通常は表示されず、<code>-Verbose</code>付き実行や<code>$VerbosePreference = "Continue"</code>で表示されます。デバッグ情報の置き場に最適。</li>
+<li><code>$VerbosePreference</code>のような<b>プリファレンス変数</b> — <code>$ErrorActionPreference</code>（既定のエラー動作）、<code>$WhatIfPreference</code>など、シェル全体の既定動作を制御します。</li>
+</ul>
+</div>
+<div class="note">コマンド名 <code>Get-AdminPowerVirtualAgentsBot</code> は旧称Power Virtual Agents由来の想定であり、現行モジュールでの正式名・提供状況は未確認です。<code>Get-Command *bot*</code>や<code>Get-Command -Module Microsoft.PowerApps.Administration.PowerShell</code>で実際のコマンド名を探すのが確実です（この「コマンドを探すコマンド」自体が重要な学習ポイント）。</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex10">
+<h2 class="sec">例10: 監査ログからCopilot操作イベントを検索（Purview）</h2>
+<p><span class="chip">Exchange Online</span><span class="chip">取得系</span>統合監査ログからCopilot対話イベント（RecordType: CopilotInteraction）を取得する想定です。</p>
+<pre><code>Connect-ExchangeOnline
+
+$start = (Get-Date).AddDays(-7)
+$end   = Get-Date
+
+# セッションIDを固定し、ReturnLargeSetで5万件まで分割取得するのが定石
+$sessionId = [guid]::NewGuid().ToString()
+$allResults = New-Object System.Collections.Generic.List[object]
+
+do {
+    $batch = Search-UnifiedAuditLog `
+        -StartDate $start -EndDate $end `
+        -RecordType CopilotInteraction `
+        -SessionId $sessionId `
+        -SessionCommand ReturnLargeSet `
+        -ResultSize 5000
+
+    if ($batch) { $allResults.AddRange($batch) }
+    Write-Host ("取得済み: {0} 件" -f $allResults.Count)
+} while ($batch.Count -eq 5000)   # 5000件ちょうど＝続きがある可能性
+
+# AuditData列はJSON文字列なので展開する
+$parsed = $allResults | ForEach-Object {
+    $d = $_.AuditData | ConvertFrom-Json
+    [PSCustomObject]@{
+        日時       = $_.CreationDate
+        ユーザー   = $_.UserIds
+        操作       = $_.Operations
+        アプリ     = $d.CopilotEventData.AppHost   # 実プロパティ名は要確認
+    }
+}
+
+$parsed | Export-Csv ".\Copilot監査ログ_直近7日.csv" -NoTypeInformation -Encoding UTF8BOM
+
+Disconnect-ExchangeOnline -Confirm:$false
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>do { } while (条件)</code> — <b>後判定ループ</b>。最低1回は実行される。ページング取得の定番です。<code>while (条件) { }</code>（前判定）との使い分けを覚えましょう。</li>
+<li><code>[guid]::NewGuid()</code> — .NET静的メソッドでGUID生成。</li>
+<li><code>New-Object System.Collections.Generic.List[object]</code> と <code>.AddRange()</code> — .NETのリスト型。<b>大量件数の蓄積は配列の<code>+=</code>でなくListを使う</b>（+=は毎回配列を作り直すため件数の2乗で遅くなる）。</li>
+<li><code>-Confirm:$false</code> — 確認プロンプトの抑止。<b>スイッチパラメータに明示的に値を渡すときは「:」を挟む</b>（<code>-Confirm $false</code>はエラー）。</li>
+<li>JSON in CSV — 監査ログのAuditData列のように「オブジェクトの中にJSON文字列」が入っている場合、<code>ConvertFrom-Json</code>で二段階展開するのが定石です。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex11">
+<h2 class="sec">例11: セキュリティグループのメンバー同期（段階展開用）</h2>
+<p><span class="chip">Graph</span><span class="chip">変更系（要注意）</span>「Copilot第2波展開グループ」のメンバーをCSVの内容に合わせる（追加＋削除の差分同期）例です。</p>
+<pre><code>Connect-MgGraph -Scopes "GroupMember.ReadWrite.All","User.Read.All"
+
+$groupId = "00000000-0000-0000-0000-000000000000"   # ダミーID
+$desired = (Import-Csv ".\wave2.csv").UPN            # あるべき姿
+
+# 現在のメンバーを取得（UPNの配列にする）
+$current = Get-MgGroupMember -GroupId $groupId -All |
+    ForEach-Object { $_.AdditionalProperties.userPrincipalName }
+
+# 差分計算
+$toAdd    = $desired | Where-Object { $_ -notin $current }
+$toRemove = $current | Where-Object { $_ -notin $desired }
+
+Write-Host "追加: $(@($toAdd).Count) 名 / 削除: $(@($toRemove).Count) 名"
+
+foreach ($upn in $toAdd) {
+    $uid = (Get-MgUser -UserId $upn).Id
+    New-MgGroupMember -GroupId $groupId -DirectoryObjectId $uid
+    Write-Host "[追加] $upn"
+}
+
+foreach ($upn in $toRemove) {
+    $uid = (Get-MgUser -UserId $upn).Id
+    Remove-MgGroupMemberByRef -GroupId $groupId -DirectoryObjectId $uid
+    Write-Host "[削除] $upn"
+}
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>(Import-Csv ...).UPN</code> — Import結果のメンバー列挙で、いきなり「UPN列だけの配列」を作る短縮形。</li>
+<li><code>$_.AdditionalProperties.userPrincipalName</code> — Graphのメンバー取得はDirectoryObjectで返り、ユーザー固有プロパティは<code>AdditionalProperties</code>（辞書）に入る、というGraph SDK特有の構造です。</li>
+<li><code>-notin</code> / <code>-in</code> — 「値 -in 配列」の向きで書ける包含演算子。<b>差分同期（あるべき姿 vs 現状）は -notin を2回</b>、が覚えやすいパターン。</li>
+<li><code>-All</code> — Graph系のページング自動処理。付けないと既定100件などで切れます（取得件数が「ちょうど100」ならページング漏れを疑う）。</li>
+</ul>
+</div>
+<div class="danger">削除を伴う同期はCSVの不備がそのまま「大量削除」になります。本番前に<code>$toRemove</code>の中身を目視確認するステップを必ず挟んでください。</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="ex12">
+<h2 class="sec">例12: 定例レポートの自動化（関数化・パラメータ・エラー処理の総合例)</h2>
+<p><span class="chip">総合</span>これまでの要素を「再利用できるスクリプト」にまとめる形です。関数・パラメータ検証・ドライラン・ログ・終了コードという、実務スクリプトの骨格を示します。</p>
+<pre><code>&lt;#
+.SYNOPSIS
+    Copilot利用状況の週次レポートを出力する。
+.EXAMPLE
+    .\Get-CopilotWeeklyReport.ps1 -OutDir C:\Reports -DryRun
+#&gt;
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory)]
+    [ValidateScript({ Test-Path $_ -PathType Container })]
+    [string]$OutDir,
+
+    [ValidateSet("D7","D30","D90")]
+    [string]$Period = "D7",
+
+    [switch]$DryRun
+)
+
+# 共通ログ関数
+function Write-Log {
+    param(
+        [string]$Message,
+        [ValidateSet("INFO","WARN","ERROR")][string]$Level = "INFO"
+    )
+    $line = "{0} [{1}] {2}" -f (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $Level, $Message
+    Write-Host $line
+    Add-Content -Path (Join-Path $OutDir "report.log") -Value $line -Encoding UTF8
+}
+
+function Get-CopilotUsage {
+    param([string]$Period)
+    $uri = "https://graph.microsoft.com/v1.0/reports/getMicrosoft365CopilotUsageUserDetail(period='$Period')"
+    $json = Invoke-MgGraphRequest -Method GET -Uri $uri -OutputType Json
+    return ($json | ConvertFrom-Json).value
+}
+
+# ===== メイン処理 =====
+$ErrorActionPreference = "Stop"    # 以降のエラーはすべてcatch可能に
+try {
+    Write-Log "処理開始 (Period=$Period, DryRun=$DryRun)"
+    Connect-MgGraph -Scopes "Reports.Read.All" -NoWelcome
+
+    $usage = Get-CopilotUsage -Period $Period
+    Write-Log ("利用データ {0} 件取得" -f @($usage).Count)
+
+    $outFile = Join-Path $OutDir ("CopilotWeekly_{0}.csv" -f (Get-Date -Format "yyyyMMdd"))
+
+    if ($DryRun) {
+        Write-Log "DryRun: $outFile への出力をスキップ" -Level WARN
+    }
+    else {
+        $usage | Export-Csv $outFile -NoTypeInformation -Encoding UTF8BOM
+        Write-Log "出力完了: $outFile"
+    }
+    exit 0
+}
+catch {
+    Write-Log $_.Exception.Message -Level ERROR
+    exit 1
+}
+finally {
+    Disconnect-MgGraph -ErrorAction SilentlyContinue | Out-Null
+}
+</code></pre>
+<div class="gram">
+<b>文法解説:</b>
+<ul>
+<li><code>&lt;# .SYNOPSIS ... #&gt;</code> — <b>コメントベースヘルプ</b>。書いておくと<code>Get-Help .\スクリプト.ps1</code>で説明が表示されます。</li>
+<li><code>[CmdletBinding()]</code> — スクリプト/関数を「高度な関数」にする属性。<code>-Verbose</code>や<code>-ErrorAction</code>などの共通パラメータが自動で使えるようになります。</li>
+<li><code>param( )</code> — パラメータ宣言。スクリプト先頭（またはヘルプコメント直後）に置きます。</li>
+<li><code>[Parameter(Mandatory)]</code> — 必須化。未指定なら実行時に入力を求められます。</li>
+<li><code>[ValidateScript({ ... })]</code> / <code>[ValidateSet(...)]</code> — <b>パラメータ検証属性</b>。不正値を関数本体に入る前に弾きます。ValidateSetはタブ補完も効くようになる優れもの。</li>
+<li><code>[switch]$DryRun</code> — <b>スイッチパラメータ</b>。付ければ$true。「本番実行/お試し実行」の切替の定石。標準の<code>-WhatIf</code>対応にするなら<code>[CmdletBinding(SupportsShouldProcess)]</code>＋<code>$PSCmdlet.ShouldProcess()</code>を使います。</li>
+<li><code>function 名前 { param(...) ... }</code> — 関数定義。命名はコマンドレット同様「承認された動詞-名詞」（<code>Get-Verb</code>で動詞一覧を確認可能）。</li>
+<li><code>return</code> — 関数の出力。ただしPowerShellでは<b>returnしなくてもパイプラインに出力された値はすべて呼び出し元に返る</b>点が他言語との最大の違い。関数内で<code>Write-Output</code>相当の「置きっぱなしの値」があると戻り値に混ざるバグの元です。</li>
+<li><code>Join-Path</code> — パス結合。「\」を手で連結するより安全（区切り文字の重複などを吸収）。</li>
+<li><code>try / catch / finally</code> — finallyは成功・失敗にかかわらず必ず実行。<b>切断処理・後片付けの置き場</b>。</li>
+<li><code>| Out-Null</code> — 不要な出力の破棄。関数の戻り値汚染防止にも使います。</li>
+<li><code>exit 0 / exit 1</code> — <b>終了コード</b>。タスクスケジューラや他ツールから呼ぶとき、成否を機械的に判定させるために重要です。</li>
+</ul>
+</div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="gram">
+<h2 class="sec">文法総まとめ（逆引き）</h2>
+<table>
+<tr><th>やりたいこと</th><th>構文</th><th>登場例</th></tr>
+<tr><td>変数</td><td><code>$x = 値</code>（$必須・型宣言不要）</td><td>全例</td></tr>
+<tr><td>文字列に変数を埋める</td><td><code>"...$x..."</code>／プロパティは<code>"$($x.Name)"</code></td><td>例2,3</td></tr>
+<tr><td>展開しない文字列</td><td><code>'シングルクォート'</code></td><td>例3</td></tr>
+<tr><td>書式付き文字列</td><td><code>"{0}件" -f $n</code></td><td>例1,12</td></tr>
+<tr><td>配列</td><td><code>@(1,2,3)</code>／空は<code>@()</code>／結合は<code>+</code></td><td>例2,7</td></tr>
+<tr><td>ハッシュテーブル（辞書）</td><td><code>@{ キー = 値 }</code>／参照は<code>$h[キー]</code></td><td>例2,4,6,8</td></tr>
+<tr><td>カスタムオブジェクト</td><td><code>[PSCustomObject]@{ 列 = 値 }</code></td><td>例1ほか多数</td></tr>
+<tr><td>比較演算子</td><td><code>-eq -ne -gt -lt -ge -le -like -match -contains -in -notin</code></td><td>例1,4,11</td></tr>
+<tr><td>条件分岐</td><td><code>if / elseif / else</code>（値も返せる）／<code>switch</code></td><td>例4,8</td></tr>
+<tr><td>ループ</td><td><code>foreach (){}</code>／<code>ForEach-Object</code>／<code>do{}while()</code>／<code>while(){}</code></td><td>例1,5,10</td></tr>
+<tr><td>フィルタ・整形・集計</td><td><code>Where-Object / Select-Object / Sort-Object / Group-Object / Measure-Object</code></td><td>例1,3,4</td></tr>
+<tr><td>計算プロパティ</td><td><code>Select-Object @{n="列名";e={式}}</code></td><td>例3,7,8</td></tr>
+<tr><td>例外処理</td><td><code>try/catch/finally</code>＋<code>-ErrorAction Stop</code></td><td>例2,8,9,12</td></tr>
+<tr><td>関数</td><td><code>function Verb-Noun { param() ... }</code></td><td>例12</td></tr>
+<tr><td>パラメータ検証</td><td><code>[Parameter(Mandatory)] [ValidateSet()] [switch]</code></td><td>例12</td></tr>
+<tr><td>.NET呼び出し</td><td><code>[クラス]::静的メソッド()</code>／<code>$obj.メソッド()</code></td><td>例4,10</td></tr>
+<tr><td>キャスト</td><td><code>[datetime]$s</code>／<code>[bool]$x</code>など</td><td>例4,5</td></tr>
+<tr><td>CSV入出力</td><td><code>Import-Csv / Export-Csv -NoTypeInformation -Encoding UTF8BOM</code></td><td>全例</td></tr>
+<tr><td>JSON入出力</td><td><code>ConvertFrom-Json / ConvertTo-Json -Depth 10</code></td><td>例3,10</td></tr>
+<tr><td>オブジェクトの調査</td><td><code>$x | Get-Member</code>／<code>$x | Format-List *</code></td><td>例5解説</td></tr>
+<tr><td>コマンドを探す</td><td><code>Get-Command *キーワード*</code>／<code>Get-Help コマンド -Examples</code></td><td>例9解説</td></tr>
+</table>
+<h3>学習の進め方（推奨順）</h3>
+<ol>
+<li>例1・例5のような<strong>取得系</strong>を実環境（または個人テナント）で動かし、<code>Get-Member</code>でオブジェクトを覗く習慣をつける</li>
+<li>例3・例4のように<strong>パイプラインで加工→CSV出力</strong>する流れを body に染み込ませる</li>
+<li>例2・例11の<strong>変更系はDryRun付き</strong>で書く癖をつける</li>
+<li>最後に例12の形（param＋関数＋try/catch＋ログ）へ<strong>清書</strong>する</li>
+</ol>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="note">
+<h2 class="sec">未確認事項・注意点</h2>
+<ul>
+<li>本ガイドのスクリプトは<strong>学習用の想定例であり、実環境での動作は未検証</strong>です。特に以下は実行前確認が必要です。
+  <ul>
+    <li>Copilot SKUの<code>SkuPartNumber</code>の実値（例1・2）</li>
+    <li>Copilot利用状況レポートAPIの正式パス・period値・応答列名（例3・4・12）</li>
+    <li><code>Get-DlpPolicy</code>の応答構造と分類名（例6）</li>
+    <li>Copilot Studioエージェント取得コマンドの現行名称・提供状況（例9）</li>
+    <li>監査ログ<code>CopilotInteraction</code>のAuditData内プロパティ名（例10）</li>
+    <li>Power Platform従来管理モジュールの現行サポート状況・PAC CLIへの移行推奨の有無（第0章）</li>
+  </ul>
+</li>
+<li>Graph接続の<code>-Scopes</code>は管理者同意が必要な場合があります。委任アクセスで足りない運用（無人実行）はアプリ登録＋証明書認証が別途必要です。</li>
+<li>各所の<code>-Encoding UTF8BOM</code>はPowerShell 7の指定方法です。Windows PowerShell 5.1では使用できません。</li>
+<li>変更系スクリプト（例2・11）は必ず少数対象での試行と、対象リストの目視確認を挟んでください。</li>
+</ul>
+</section>
+
+<footer>M365 Copilot / Power Platform 管理業務 PowerShellスクリプト学習ガイド ｜ 2026-08-23作成（学習用想定例）</footer>
+</div>
+</body>
+</html>
